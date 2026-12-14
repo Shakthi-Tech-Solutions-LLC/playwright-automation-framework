@@ -1,2 +1,75 @@
-# playwright-automation-framework
-An enterprise-ready, extensible Playwright automation framework for UI, API and AI-assisted testing.
+# Playwright Automation Framework
+
+[![CI](https://github.com/Shakthi-Tech-Solutions-LLC/playwright-automation-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/Shakthi-Tech-Solutions-LLC/playwright-automation-framework/actions/workflows/ci.yml)
+
+**A modular, open-source Playwright + TypeScript starter for browser and REST API testing.** Maintained by **Shakthi Tech Solutions LLC**. Licensed under MIT.
+
+> Status: early starter (v0.1.0), not yet a published npm package. AI-assisted capabilities are planned, not implemented.
+
+## Quick start
+
+Requires Node.js 20+ and npm.
+
+```bash
+git clone https://github.com/Shakthi-Tech-Solutions-LLC/playwright-automation-framework.git
+cd playwright-automation-framework
+npm install
+npx playwright install
+npm test
+```
+
+To run fewer tests:
+
+```bash
+npm run test:ui       # UI tests across Chromium, Firefox and WebKit
+npm run test:api      # REST API examples
+npm run test:smoke    # Tagged smoke tests
+npm run test:report   # Open HTML report after a run
+npm run test:allure   # Generate/open Allure report after a run
+npm run check         # TypeScript + ESLint (formatting via npm run format:check)
+```
+
+The bundled tests target the public `playwright.dev` website and JSONPlaceholder demo API. They require internet access and may fail when those external sites are unavailable or change. No credentials are needed.
+
+## Configuration
+
+```bash
+cp .env.example .env
+# edit BASE_URL and API_BASE_URL to point to your own test environment
+npm test
+```
+
+For another environment use `ENV_FILE=.env.staging npm test` after creating that untracked local file. Never commit test credentials. See [config notes](config/README.md).
+
+## Directory layout
+
+```text
+playwright.config.ts        # browser/API projects, reporters, retries, artifacts
+config/                    # environment variables
+pages/                     # page objects
+fixtures/                  # reusable typed Playwright fixtures
+utils/                     # typed HTTP helper and test utilities
+tests/ui/                  # browser/UI specs
+tests/api/                 # REST API specs
+test-data/                 # sample data
+reporters/                 # reporting guide
+ai/                        # AI extension design (not implemented)
+docs/                      # architecture and roadmap
+.github/workflows/ci.yml   # code quality and cross-browser CI
+```
+
+## Reports and CI
+
+Playwright HTML and Allure results are generated after test runs; screenshot, video and trace artifacts are retained on failure. GitHub Actions runs quality checks and browser/API projects on pushes and pull requests. External sample endpoints require network connectivity.
+
+## Extend the framework
+
+Create a page object under `pages/`, register a typed fixture under `fixtures/`, and add a spec in `tests/ui/`. API specs can use `ApiClient` from `utils/`. See [architecture](docs/architecture.md) and [planned features](docs/roadmap.md).
+
+## Contributing and security
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md). Do not commit employer/client-owned code or secrets. Contributions are welcome.
+
+## License
+
+[MIT](LICENSE) — copyright remains with the respective copyright holders.
