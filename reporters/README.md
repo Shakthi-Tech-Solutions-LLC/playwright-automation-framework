@@ -1,0 +1,8 @@
+# Reporters
+
+Configured in `playwright.config.ts`: console list, Playwright HTML, and Allure.
+
+- `npm run test:report` opens the Playwright HTML report after running tests.
+- `npm run test:allure` generates and opens Allure after running tests.
+
+Generated reports are gitignored. Custom reporter implementations can be added here.
