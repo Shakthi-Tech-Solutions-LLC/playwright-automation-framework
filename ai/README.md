@@ -1,5 +1,42 @@
-# Optional AI integrations (planned)
+# Advisory failure analysis
 
-No AI API calls are made by this framework. The base product works without an API key or paid model.
+AI is off by default. Normal tests need no AI credentials or AI connectivity. The sample browser and API tests still access public sites.
 
-Future ideas: natural-language test case drafting, human-reviewed locator proposals, and failure summaries. Do not send screenshots, test data, secrets, trace archives, or customer information to a third-party model without explicit user opt-in and appropriate safeguards.
+## Enable NVIDIA NIM
+
+Copy `.env.example` to `.env`. Choose a model ID available on your deployment that supports chat completions and JSON instructions. Inject the key from a secret manager, set `AI_ENABLED=true` and run `npm test`. Provider usage can incur charges. Only configure trusted HTTPS endpoints because they receive the bearer key. Keep secrets out of command arguments, test fixtures, debug logging and CI artifacts.
+
+| Variable | Default | Behavior |
+| --- | --- | --- |
+| AI_ENABLED | false | Only literal `true` enables analysis |
+| AI_PROVIDER | nvidia-nim | Only registered provider |
+| AI_API_KEY | empty | Required for NIM authentication |
+| AI_MODEL | empty | Required deployment model ID |
+| AI_BASE_URL | https://integrate.api.nvidia.com/v1 | API root including version, without credentials, query or fragment. Client appends `/chat/completions` and rejects redirects |
+| AI_TIMEOUT_MS | 10000 | 100–30000 milliseconds per attempt |
+| AI_MAX_RETRIES | 1 | 0–3 retries per group |
+| AI_MAX_FAILURES | 5 | 1–20 distinct diagnostic groups per reporter run |
+
+Invalid numeric settings skip analysis with a generic warning. Requests run sequentially after tests finish. Transient network errors, timeouts, 429 and 5xx use exponential backoff. A Retry-After above five seconds stops requests for this run. Other terminal provider errors also stop further requests except malformed answers. At most 10 attempts by default, 80 at maximum, per run or shard. Each requests up to 700 output tokens.
+
+## Read the results
+
+For final unexpected failures, open `test-results/ai-analysis/failures.md` or `failures.json`. One-based numbers correspond to suite order (`npx playwright test --list` with the same filters). Equal category, final status and operation share a diagnosis, even when underlying causes differ. Omitted counts failures outside the group budget. Playwright may clear results on the next run.
+
+Local rules identify possible application defects, locator issues, assertion failures, network failures, environment issues, timeouts and unknown failures. A valid answer adds a summary, possible root cause, supporting evidence, suggested resolution and low/medium/high confidence. Missing credentials or a failed provider leave a local classification and safe error code. Verify every hypothesis against the original Playwright output. Confidence is self-reported. The framework never changes locators or runs generated code or commands.
+
+## Data boundary
+
+The reporter reads the final error message locally and replaces all free text with predefined labels. Only category, status and operation enter the diagnostic prompt alongside fixed instructions. Titles, paths, URLs and query strings, personal information, passwords, tokens, customer data, source, screenshots, DOM, traces, cookies and test headers are excluded. The client sends the configured model and its own authentication header. It discards raw provider errors, selects validated response fields and masks exact key echoes.
+
+Automated redaction cannot guarantee removal of all sensitive information. Treat model output as untrusted and review reports before sharing. Existing HTML, Allure and trace artifacts have separate retention and privacy considerations. CI runs offline AI tests without provisioning AI secrets or uploading AI reports.
+
+## Synthetic demonstration
+
+From the repository root, run this POSIX command for a credential-free failure with local classification only.
+
+```sh
+AI_ENABLED=true AI_API_KEY='' AI_MODEL='' npm run test:demo
+```
+
+Expect exit code 1, an assertion failure and both report files. With an authorized NIM configuration, run `npm run test:demo` to request live advice. The separate demo config keeps this test outside normal discovery. For deterministic successful and failing responses with mocked fetch, run `npm run test:unit`.

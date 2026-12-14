@@ -162,3 +162,5 @@ vite.config.ts.timestamp-*
 /allure-results/
 /allure-report/
 /playwright/.auth/
+
+/.unit-results/

@@ -1,10 +1,12 @@
 {
   "name": "playwright-automation-framework",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Modular Playwright UI and API testing starter by Shakthi Tech Solutions LLC",
   "license": "MIT",
-  "engines": {"node": ">=20"},
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "test": "playwright test",
     "test:ui": "playwright test tests/ui",
@@ -18,18 +20,20 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "check": "npm run typecheck && npm run lint"
+    "check": "npm run typecheck && npm run lint",
+    "test:unit": "playwright test --config unit/playwright.config.ts",
+    "test:demo": "playwright test --config demo/playwright.config.ts"
   },
   "devDependencies": {
+    "@eslint/js": "^9.30.0",
     "@playwright/test": "^1.56.0",
     "@types/node": "^22.0.0",
     "allure-commandline": "^2.34.1",
     "allure-playwright": "^3.4.2",
     "dotenv": "^16.4.5",
     "eslint": "^9.30.0",
-    "@eslint/js": "^9.30.0",
-    "typescript-eslint": "^8.35.0",
     "prettier": "^3.6.0",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "typescript-eslint": "^8.35.0"
   }
 }

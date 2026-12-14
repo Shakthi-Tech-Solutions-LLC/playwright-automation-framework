@@ -1,10 +1,10 @@
 # Playwright Automation Framework
 
-[![CI](https://github.com/Shakthi-Tech-Solutions-LLC/playwright-automation-framework/actions/workflows/ci.yml/badge.svg)](https://github.com/Shakthi-Tech-Solutions-LLC/playwright-automation-framework/actions/workflows/ci.yml)
+[![CI](https://github.com/Shakthi-Tech-Solutions-LLC/playwright-automation-framework/actions/workflows/playwright.yml/badge.svg)](https://github.com/Shakthi-Tech-Solutions-LLC/playwright-automation-framework/actions/workflows/playwright.yml)
 
 **A modular, open-source Playwright + TypeScript starter for browser and REST API testing.** Maintained by **Shakthi Tech Solutions LLC**. Licensed under MIT.
 
-> Status: early starter (v0.1.0), not yet a published npm package. AI-assisted capabilities are planned, not implemented.
+> Version 0.2.0 includes opt-in advisory failure analysis. The package is unpublished.
 
 ## Quick start
 
@@ -41,6 +41,12 @@ npm test
 
 For another environment use `ENV_FILE=.env.staging npm test` after creating that untracked local file. Never commit test credentials. See [config notes](config/README.md).
 
+## Optional AI analysis
+
+AI is disabled by default. See the [AI setup and privacy guide](ai/README.md) before enabling NVIDIA NIM. Choose a model available to your account, supply credentials securely and set `AI_ENABLED=true`. The reporter writes advisory JSON and Markdown under `test-results/ai-analysis/` for unexpected failures. Automated redaction cannot guarantee removal of all sensitive information.
+
+Run `npm run test:unit` for offline mocked coverage. The [synthetic demo](ai/README.md#synthetic-demonstration) intentionally fails and runs separately from `npm test`.
+
 ## Directory layout
 
 ```text
@@ -53,9 +59,9 @@ tests/ui/                  # browser/UI specs
 tests/api/                 # REST API specs
 test-data/                 # sample data
 reporters/                 # reporting guide
-ai/                        # AI extension design (not implemented)
+ai/                        # Optional provider interface and NVIDIA NIM client
 docs/                      # architecture and roadmap
-.github/workflows/ci.yml   # code quality and cross-browser CI
+.github/workflows/playwright.yml   # code quality and cross-browser CI
 ```
 
 ## Reports and CI
