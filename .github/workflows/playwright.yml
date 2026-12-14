@@ -34,6 +34,9 @@ jobs:
       - name: Run code quality checks
         run: npm run check
 
+      - name: Run offline AI unit tests
+        run: npm run test:unit
+
       - name: Run Playwright tests
         run: npm test
 
