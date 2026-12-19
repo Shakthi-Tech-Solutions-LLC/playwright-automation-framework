@@ -31,3 +31,7 @@ Add a page object in `pages/`, register it in `fixtures/test.ts`, then write a s
 3. **Phase 2.3** adds `reporters/ai.ts` alongside list, HTML and Allure. At suite end it ignores expected failures and recovered retries, converts messages to fixed labels in `ai/diagnostics.ts`, groups equivalent requests and processes them serially. Report writes and provider failures are isolated from Playwright status. No reporter hook overrides the result.
 
 The [AI guide](../ai/README.md) describes request limits and privacy. Separate Playwright configs isolate offline unit tests and the intentionally failing demo from the four standard projects.
+
+### Reporter safeguards
+
+The reporter pins the trusted API root independently of environment configuration, shares a cancellation signal across provider calls and retry waits, and writes beneath the first configured project's output directory. The NIM adapter checks declared and streamed response sizes before parsing JSON. The demo uses `demo-results/` to keep Playwright cleanup separate from normal test artifacts.

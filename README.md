@@ -45,7 +45,7 @@ For another environment use `ENV_FILE=.env.staging npm test` after creating that
 
 AI is disabled by default. See the [AI setup and privacy guide](ai/README.md) before enabling NVIDIA NIM. Choose a model available to your account, supply credentials securely and set `AI_ENABLED=true`. The reporter writes advisory JSON and Markdown under `test-results/ai-analysis/` for unexpected failures. Automated redaction cannot guarantee removal of all sensitive information.
 
-Run `npm run test:unit` for offline mocked coverage. The [synthetic demo](ai/README.md#synthetic-demonstration) intentionally fails and runs separately from `npm test`.
+Run `npm run test:unit` for offline mocked coverage. The [synthetic demo](ai/README.md#synthetic-demonstration) intentionally fails and writes to `demo-results/ai-analysis/` separately from `npm test`. Private NIM deployments must pin their trusted API root in the reporter configuration.
 
 ## Directory layout
 

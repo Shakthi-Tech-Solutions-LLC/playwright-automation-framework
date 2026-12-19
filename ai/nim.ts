@@ -10,6 +10,35 @@ import {
   Provider,
 } from './provider';
 
+export const defaultNimUrl = 'https://integrate.api.nvidia.com/v1';
+const maxResponseBytes = 64 * 1024;
+
+async function readContent(response: Response): Promise<unknown> {
+  if (!response.body) throw new AIError('malformed');
+  const reader = response.body.getReader();
+  const buffer = new Uint8Array(maxResponseBytes);
+  let size = 0;
+  try {
+    if (Number(response.headers.get('content-length')) > maxResponseBytes)
+      throw new AIError('oversized');
+    // Count decoded bytes too, including compressed or chunked responses.
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (size + value.byteLength > maxResponseBytes) throw new AIError('oversized');
+      buffer.set(value, size);
+      size += value.byteLength;
+    }
+  } catch (error) {
+    void reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
+  }
+  const body = JSON.parse(new TextDecoder().decode(buffer.subarray(0, size)));
+  return body?.choices?.[0]?.message?.content;
+}
+
 const instructions =
   'Give advisory Playwright failure analysis based only on supplied signals. Distinguish hypotheses from evidence. No code or commands. Return only JSON with nonempty strings summary, possibleRootCause, suggestedResolution, confidence (low, medium or high), and supportingEvidence (1-5 short strings).';
 
@@ -46,30 +75,39 @@ function retryDelay(header: string | null) {
 
 export class NimProvider implements Provider {
   private readonly endpoint: string;
-  constructor(private readonly config: AIConfig) {
+  constructor(
+    private readonly config: AIConfig,
+    trustedBaseUrl = defaultNimUrl,
+  ) {
     try {
-      const url = new URL(config.baseUrl);
+      // Pin the entire API root independently of environment-controlled configuration.
+      const base = config.baseUrl.replace(/\/$/, '');
+      const url = new URL(base);
       if (
+        base !== trustedBaseUrl.replace(/\/$/, '') ||
         url.protocol !== 'https:' ||
         url.username ||
         url.password ||
         url.search ||
         url.hash ||
+        base !== url.origin + (url.pathname === '/' ? '' : url.pathname) ||
+        !/^\/(?:[a-zA-Z0-9._~-]+(?:\/[a-zA-Z0-9._~-]+)*)?$/.test(url.pathname) ||
         !config.apiKey ||
         !config.model ||
         config.model.includes(config.apiKey)
       )
         throw new Error();
-      this.endpoint = url.href.replace(/\/+$/, '') + '/chat/completions';
+      this.endpoint = base + '/chat/completions';
     } catch {
       throw new AIError('configuration');
     }
   }
 
-  async analyze(request: Diagnostic): Promise<Analysis> {
+  async analyze(request: Diagnostic, deadline?: AbortSignal): Promise<Analysis> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.complete(request);
+        if (deadline?.aborted) throw new AIError('deadline');
+        return await this.complete(request, deadline);
       } catch (error) {
         if (
           !(error instanceof AIError) ||
@@ -78,12 +116,21 @@ export class NimProvider implements Provider {
           (error.retryAfterMs ?? 0) > 5000
         )
           throw error;
-        await sleep(Math.max(250 * 2 ** attempt, error.retryAfterMs ?? 0));
+        try {
+          await sleep(Math.max(250 * 2 ** attempt, error.retryAfterMs ?? 0), undefined, {
+            signal: deadline,
+          });
+        } catch {
+          throw new AIError('deadline');
+        }
       }
     }
   }
 
-  private async complete({ category, status, operation }: Diagnostic): Promise<Analysis> {
+  private async complete(
+    { category, status, operation }: Diagnostic,
+    deadline?: AbortSignal,
+  ): Promise<Analysis> {
     if (
       !categories.includes(category) ||
       !statusValues.includes(status) ||
@@ -92,7 +139,11 @@ export class NimProvider implements Provider {
       throw new AIError('configuration');
     }
     const { apiKey, model, timeoutMs } = this.config;
-    const signal = AbortSignal.timeout(timeoutMs);
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const timer = setTimeout(abort, timeoutMs);
+    deadline?.addEventListener('abort', abort, { once: true });
+    const signal = controller.signal;
     try {
       const response = await fetch(this.endpoint, {
         method: 'POST',
@@ -119,13 +170,16 @@ export class NimProvider implements Provider {
           );
         throw new AIError('configuration');
       }
-      const body = await response.json();
-      return parse(body?.choices?.[0]?.message?.content, apiKey);
+      return parse(await readContent(response), apiKey);
     } catch (error) {
+      if (deadline?.aborted) throw new AIError('deadline');
       if (error instanceof AIError) throw error;
       throw new AIError(
         signal.aborted ? 'timeout' : error instanceof SyntaxError ? 'malformed' : 'network',
       );
+    } finally {
+      clearTimeout(timer);
+      deadline?.removeEventListener('abort', abort);
     }
   }
 }

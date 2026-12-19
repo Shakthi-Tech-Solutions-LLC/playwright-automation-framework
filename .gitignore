@@ -164,3 +164,4 @@ vite.config.ts.timestamp-*
 /playwright/.auth/
 
 /.unit-results/
+/demo-results/

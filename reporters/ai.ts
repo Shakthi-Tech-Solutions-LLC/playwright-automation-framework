@@ -1,5 +1,6 @@
+import { join } from 'node:path';
 import { mkdir, writeFile } from 'node:fs/promises';
-import type { Reporter, Suite } from '@playwright/test/reporter';
+import type { FullConfig, Reporter, Suite } from '@playwright/test/reporter';
 import { createProvider, readConfig } from '../ai/config';
 import { diagnose } from '../ai/diagnostics';
 import { AIError, Analysis, Diagnostic, ErrorCode, Provider } from '../ai/provider';
@@ -37,7 +38,10 @@ function markdown(group: Group) {
 
 export default class AIReporter implements Reporter {
   private suite?: Suite;
-  onBegin(_: unknown, suite: Suite) {
+  private outputDir = 'test-results';
+  constructor(private readonly options: { trustedBaseUrl?: string } = {}) {}
+  onBegin(config: Pick<FullConfig, 'projects'>, suite: Suite) {
+    this.outputDir = config.projects[0]?.outputDir ?? 'test-results';
     this.suite = suite;
   }
   printsToStdio() {
@@ -67,23 +71,25 @@ export default class AIReporter implements Reporter {
         else omitted++;
       });
       if (!groups.size) return;
+      const deadline = AbortSignal.timeout(config.budgetMs);
       const failures = [...groups.values()];
       let provider: Provider | undefined;
       let stopped: ErrorCode | undefined;
       for (const group of failures) {
+        if (deadline.aborted) stopped = 'deadline';
         if (stopped) {
           group.unavailable = stopped;
           continue;
         }
         try {
-          provider ??= createProvider(config);
-          group.analysis = await provider.analyze(group.diagnostic);
+          provider ??= createProvider(config, this.options.trustedBaseUrl);
+          group.analysis = await provider.analyze(group.diagnostic, deadline);
         } catch (error) {
           group.unavailable = error instanceof AIError ? error.code : 'provider';
           if (group.unavailable !== 'malformed') stopped = group.unavailable;
         }
       }
-      const dir = 'test-results/ai-analysis';
+      const dir = join(this.outputDir, 'ai-analysis');
       await mkdir(dir, { recursive: true });
       await writeFile(
         dir + '/failures.json',
