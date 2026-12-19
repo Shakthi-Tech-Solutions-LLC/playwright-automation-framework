@@ -43,7 +43,7 @@ const diagnostic = diagnose(
 );
 const reporter = () => {
   const instance = new AIReporter();
-  instance.onBegin({}, {
+  instance.onBegin({ projects: [] }, {
     allTests: () =>
       ['expect(foo)', 'expect(bar)', 'HTTP 500', 'timeout'].map((message) => ({
         outcome: () => 'unexpected',
@@ -193,3 +193,95 @@ test('rejects untrusted labels at the transport boundary', async () => {
   });
   expect(calls).toBe(0);
 });
+
+test('only the pinned HTTPS base can receive credentials', async () => {
+  const custom = 'https://nim.example.org:8443/tenant/v1';
+  for (const baseUrl of [
+    custom,
+    config.baseUrl + '/other',
+    'https://integrate.api.nvidia.com:444/v1',
+  ]) {
+    expect(() => createProvider({ ...config, baseUrl })).toThrow('configuration');
+  }
+  for (const baseUrl of [
+    'http://nim.example.org',
+    'https://user@nim.example.org',
+    custom + '?key=x',
+    custom + '#abc',
+    custom + '/../v2',
+    custom + '//bad',
+  ]) {
+    expect(() => createProvider({ ...config, baseUrl }, baseUrl)).toThrow('configuration');
+  }
+  expect(calls).toBe(0);
+  let destination = '';
+  globalThis.fetch = async (url) => {
+    destination = String(url);
+    return response(analysis);
+  };
+  await createProvider({ ...config, baseUrl: custom + '/' }, custom).analyze(diagnostic);
+  expect(destination).toBe(custom + '/chat/completions');
+});
+
+test('cancels excessive declared or streamed bytes without retrying', async () => {
+  let cancelled = 0;
+  for (const length of ['65537', '10', null]) {
+    globalThis.fetch = async () => {
+      calls++;
+      const headers = new Headers();
+      if (length) headers.set('content-length', length);
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            if (length !== '65537') {
+              controller.enqueue(new Uint8Array(65536));
+              controller.enqueue(new Uint8Array(1));
+            }
+          },
+          cancel() {
+            cancelled++;
+          },
+        }),
+        { headers },
+      );
+    };
+    await expect(
+      createProvider({ ...config, maxRetries: 2 }).analyze(diagnostic),
+    ).rejects.toMatchObject({ code: 'oversized' });
+  }
+  expect(calls).toBe(3);
+  expect(cancelled).toBe(3);
+});
+
+test('accepts exactly 64 KiB and rejects truncated JSON', async () => {
+  const valid = await response(analysis).text();
+  globalThis.fetch = async () => new Response(valid.padEnd(65536));
+  expect(await createProvider(config).analyze(diagnostic)).toEqual(analysis);
+  globalThis.fetch = async () => new Response(valid.slice(0, -1));
+  await expect(createProvider(config).analyze(diagnostic)).rejects.toMatchObject({
+    code: 'malformed',
+  });
+});
+
+for (const pause of ['request', 'backoff']) {
+  test('budget stops ' + pause + ' and preserves earlier results', async () => {
+    process.chdir(test.info().outputPath('.'));
+    process.env = { ...env, AI_BUDGET_MS: '150', AI_MAX_RETRIES: '3' };
+    globalThis.fetch = async (_, init) => {
+      if (++calls === 1) return response(analysis);
+      if (pause === 'backoff')
+        return new Response(null, { status: 429, headers: { 'retry-after': '5' } });
+      return new Promise((_, reject) =>
+        init!.signal!.addEventListener('abort', () => reject(new Error())),
+      );
+    };
+    await reporter().onEnd();
+    expect(calls).toBe(2);
+    const report = JSON.parse(await readFile('test-results/ai-analysis/failures.json', 'utf8'));
+    expect(report.failures).toMatchObject([
+      { analysis },
+      { unavailable: 'deadline' },
+      { unavailable: 'deadline' },
+    ]);
+  });
+}

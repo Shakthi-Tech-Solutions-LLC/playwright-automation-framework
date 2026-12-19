@@ -30,7 +30,7 @@ export interface Analysis {
   confidence: 'low' | 'medium' | 'high';
 }
 export interface Provider {
-  analyze(request: Diagnostic): Promise<Analysis>;
+  analyze(request: Diagnostic, deadline?: AbortSignal): Promise<Analysis>;
 }
 export interface AIConfig {
   provider: string;
@@ -38,11 +38,14 @@ export interface AIConfig {
   model: string;
   baseUrl: string;
   timeoutMs: number;
+  budgetMs: number;
   maxRetries: number;
   maxFailures: number;
 }
 export type ErrorCode =
   | 'configuration'
+  | 'deadline'
+  | 'oversized'
   | 'authentication'
   | 'timeout'
   | 'rate-limit'
