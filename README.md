@@ -41,6 +41,10 @@ npm test
 
 For another environment use `ENV_FILE=.env.staging npm test` after creating that untracked local file. Never commit test credentials. See [config notes](config/README.md).
 
+## Visual regression
+
+Run `npm run test:visual` for local browser and component screenshot comparisons across all three engines. Use `npm run test:visual:report` to review differences. The separate suite stays outside `npm test`. See the [visual testing guide](visual/README.md) for baseline approval, masking and the optional, separately licensed Applitools Eyes Images adapter. External uploads are disabled by default.
+
 ## Optional AI analysis
 
 AI is disabled by default. See the [AI setup and privacy guide](ai/README.md) before enabling NVIDIA NIM. Choose a model available to your account, supply credentials securely and set `AI_ENABLED=true`. The reporter writes advisory JSON and Markdown under `test-results/ai-analysis/` for unexpected failures. Automated redaction cannot guarantee removal of all sensitive information.

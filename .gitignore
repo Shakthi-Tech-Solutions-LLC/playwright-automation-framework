@@ -165,3 +165,5 @@ vite.config.ts.timestamp-*
 
 /.unit-results/
 /demo-results/
+/visual-results/
+/visual-report/

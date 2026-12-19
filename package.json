@@ -22,7 +22,11 @@
     "format:check": "prettier --check .",
     "check": "npm run typecheck && npm run lint",
     "test:unit": "playwright test --config unit/playwright.config.ts",
-    "test:demo": "playwright test --config demo/playwright.config.ts"
+    "test:demo": "playwright test --config demo/playwright.config.ts",
+    "test:visual": "playwright test --config visual/playwright.config.ts",
+    "test:visual:chromium": "npm run test:visual -- --project=chromium",
+    "test:visual:update": "playwright test --config visual/playwright.config.ts --update-snapshots=all",
+    "test:visual:report": "playwright show-report visual-report"
   },
   "devDependencies": {
     "@eslint/js": "^9.30.0",
