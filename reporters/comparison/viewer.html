@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'"
+  />
+  <title>Visual comparison · Playwright</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f2f5f8;
+      color: #19263c;
+      font:
+        14px/1.5 system-ui,
+        sans-serif;
+    }
+    header,
+    .row,
+    .controls,
+    .tools,
+    .label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    header {
+      background: #142339;
+      color: white;
+      padding: 16px 3vw;
+      justify-content: space-between;
+    }
+    header strong {
+      font-size: 17px;
+      letter-spacing: -0.3px;
+    }
+    header span {
+      color: #bfd0e3;
+    }
+    main {
+      padding: 22px 3vw;
+    }
+    h1 {
+      font-size: 26px;
+      letter-spacing: -0.7px;
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .row,
+    .label {
+      justify-content: space-between;
+    }
+    .muted {
+      color: #52637a;
+      overflow-wrap: anywhere;
+    }
+    #summary {
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+    }
+    #summary b {
+      color: #b4203a;
+    }
+    button,
+    select {
+      font: inherit;
+      font-weight: 550;
+      background: white;
+      color: #1c3049;
+      border: 1px solid #cdd6e0;
+      border-radius: 7px;
+      padding: 7px 12px;
+      cursor: pointer;
+      max-width: 100%;
+    }
+    button:hover {
+      background: #eaf3fc;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+    button[aria-pressed='true'] {
+      background: #164b86;
+      color: white;
+      border-color: #164b86;
+    }
+    select {
+      max-width: min(92vw, 540px);
+    }
+    .controls {
+      margin: 20px 0 14px;
+      justify-content: space-between;
+    }
+    .tools {
+      gap: 6px;
+    }
+    #panes {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    #panes.three {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    article {
+      background: white;
+      border: 1px solid #d5dfe8;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 2px 5px #20354c08;
+    }
+    .label {
+      padding: 12px 16px;
+      font-size: 15px;
+      border-bottom: 1px solid #dce3ea;
+    }
+    .label span {
+      font:
+        12px ui-monospace,
+        monospace;
+      color: #536379;
+    }
+    .view {
+      overflow: auto;
+      background: #e6ebf1;
+      max-height: 65vh;
+    }
+    canvas {
+      display: block;
+      max-width: none;
+    }
+    footer {
+      margin-top: 16px;
+      color: #536379;
+    }
+    #status {
+      padding: 35px;
+      text-align: center;
+    }
+    #zoom {
+      min-width: 50px;
+      text-align: center;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    #regions {
+      color: #922337;
+      font-weight: 600;
+    }
+  </style>
+  <header>
+    <strong>Visual comparison</strong
+    ><select id="cases" aria-label="Select mismatch"></select>
+  </header>
+  <div id="status" role="status">Loading images…</div>
+  <main hidden>
+    <div class="row">
+      <h1 id="title"></h1>
+      <div id="summary"></div>
+    </div>
+    <div class="muted" id="context"></div>
+    <div class="controls">
+      <div class="tools">
+        <button id="highlight" aria-pressed="true">Highlights</button>
+        <button id="pixels" aria-pressed="true">Pixels</button>
+        <button id="diff" aria-pressed="false">Show diff</button>
+      </div>
+      <div class="tools">
+        <button id="minus" aria-label="Zoom out">−</button><span id="zoom"></span
+        ><button id="plus" aria-label="Zoom in">+</button> <button id="fit">Fit</button
+        ><button id="full">Fullscreen</button><button id="save">Save PNG</button>
+      </div>
+    </div>
+    <div id="panes"></div>
+    <footer>
+      <span id="regions"></span> Red outlines group nearby changes. Pink pixels mark Playwright
+      differences. Yellow anti-aliasing pixels in the diff are excluded. Scroll either panel to move
+      both.
+    </footer>
+  </main>
+  <script id="data" type="application/json">
+    <!--COMPARISONS-->
+  </script>
+  <script>
+    const cases = JSON.parse(document.getElementById('data').textContent);
+    const $ = (id) => document.getElementById(id);
+    const main = document.querySelector('main');
+    const panels = ['Expected', 'Actual', 'Playwright diff'].map((label) => {
+      const pane = document.createElement('article');
+      pane.innerHTML =
+        '<div class="label"><strong></strong><span></span></div><div class="view"><canvas></canvas></div>';
+      pane.querySelector('strong').textContent = label;
+      $('panes').append(pane);
+      const view = pane.querySelector('.view'),
+        canvas = view.firstChild;
+      canvas.setAttribute('aria-label', label);
+      view.onscroll = () => {
+        if (pane.hidden) return;
+        for (const other of panels)
+          if (other.view !== view && !other.pane.hidden) {
+            if (other.view.scrollLeft !== view.scrollLeft) other.view.scrollLeft = view.scrollLeft;
+            if (other.view.scrollTop !== view.scrollTop) other.view.scrollTop = view.scrollTop;
+          }
+      };
+      return { pane, view, canvas, label };
+    });
+    let images = [],
+      regions = [],
+      width,
+      height,
+      ratio = 1,
+      overlay,
+      sequence = 0;
+    const active = (id) => $(id).getAttribute('aria-pressed') === 'true';
+
+    // Group adjacent occupied tiles; keep exact pixel counts separate from region bounds.
+    function analyze(diff) {
+      overlay = document.createElement('canvas');
+      overlay.width = width;
+      overlay.height = height;
+      const ctx = overlay.getContext('2d');
+      ctx.drawImage(diff, 0, 0);
+      const bitmap = ctx.getImageData(0, 0, width, height),
+        data = bitmap.data;
+      const tiles = new Map(),
+        stride = Math.ceil(width / 16) + 2;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] !== 255 || data[i + 1] !== 0 || data[i + 2] !== 0 || !data[i + 3]) {
+          data[i + 3] = 0;
+          continue;
+        }
+        count++;
+        data[i + 2] = 85;
+        data[i + 3] = 200;
+        const x = (i / 4) % width,
+          y = Math.floor(i / 4 / width),
+          key = (y >> 4) * stride + (x >> 4);
+        const tile = tiles.get(key);
+        if (tile) {
+          tile[0] = Math.min(tile[0], x);
+          tile[2] = Math.max(tile[2], x);
+          tile[3] = y;
+        } else tiles.set(key, [x, y, x, y]);
+      }
+      ctx.putImageData(bitmap, 0, 0);
+      regions = [];
+      for (const [start, bounds] of tiles) {
+        const queue = [start];
+        tiles.delete(start);
+        for (const key of queue) {
+          for (const offset of [-stride, 0, stride])
+            for (const dx of [-1, 0, 1]) {
+              const next = key + offset + dx,
+                tile = tiles.get(next);
+              if (!tile) continue;
+              tiles.delete(next);
+              queue.push(next);
+              for (let k = 0; k < 4; k++)
+                bounds[k] = k < 2 ? Math.min(bounds[k], tile[k]) : Math.max(bounds[k], tile[k]);
+            }
+        }
+        regions.push(bounds);
+      }
+      $('summary').innerHTML =
+        '<b>' +
+        count.toLocaleString('en-US') +
+        ' changed pixels</b> · ' +
+        ((100 * count) / (width * height)).toFixed(3) +
+        '%';
+      $('regions').textContent =
+        regions.length + ' highlighted region' + (regions.length === 1 ? '' : 's') + '.';
+      if (!count)
+        $('regions').textContent =
+          'No red diff pixels detected. Check image dimensions and the original report.';
+    }
+    function draw() {
+      panels.forEach(({ canvas, pane }, i) => {
+        const ctx = canvas.getContext('2d'),
+          im = images[i];
+        canvas.width = width;
+        canvas.height = height;
+        ctx.drawImage(im, 0, 0);
+        pane.querySelector('span').textContent = im.width + ' × ' + im.height;
+        if (i === 2 || !active('highlight')) return;
+        if (active('pixels')) ctx.drawImage(overlay, 0, 0);
+        for (const [left, top, right, bottom] of regions) {
+          const x = Math.max(2, left - 6),
+            y = Math.max(2, top - 6);
+          const w = Math.min(width - 2, right + 7) - x,
+            h = Math.min(height - 2, bottom + 7) - y;
+          ctx.fillStyle = 'rgba(255,25,70,0.08)';
+          ctx.fillRect(x, y, w, h);
+          ctx.strokeStyle = 'white';
+          ctx.lineWidth = 5;
+          ctx.strokeRect(x, y, w, h);
+          ctx.strokeStyle = '#e31541';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(x, y, w, h);
+        }
+      });
+      document.dispatchEvent(new Event('comparison-drawn'));
+    }
+    function resize(scale) {
+      ratio = Math.max(1, Math.min(8, scale));
+      $('zoom').textContent = Math.round(ratio * 100) + '%';
+      $('minus').disabled = ratio === 1;
+      $('plus').disabled = ratio === 8;
+      for (const { canvas } of panels) canvas.style.width = ratio * 100 + '%';
+    }
+    function layout() {
+      const three = active('diff');
+      $('panes').classList.toggle('three', three);
+      panels[2].pane.hidden = !three;
+      resize(1);
+      for (const { view } of panels) view.scrollTo(0, 0);
+    }
+    async function show(index) {
+      const id = ++sequence,
+        item = cases[index];
+      main.hidden = true;
+      $('status').hidden = false;
+      $('status').textContent = 'Loading images…';
+      try {
+        const loaded = await Promise.all(
+          item.images.map(async (src) => {
+            const image = new Image();
+            image.src = src;
+            await image.decode();
+            return image;
+          }),
+        );
+        if (id !== sequence) return;
+        images = loaded;
+        width = Math.max(...images.map((i) => i.width));
+        height = Math.max(...images.map((i) => i.height));
+        $('title').textContent = item.name;
+        $('context').textContent = [item.browser, item.run, item.test].join('  /  ');
+        analyze(images[2]);
+        draw();
+        layout();
+        $('status').hidden = true;
+        main.hidden = false;
+      } catch {
+        if (id === sequence)
+          $('status').textContent =
+            'Unable to display this comparison. Check the original PNG files.';
+      }
+    }
+    for (const id of ['highlight', 'pixels', 'diff'])
+      $(id).onclick = () => {
+        $(id).setAttribute('aria-pressed', String(!active(id)));
+        $('pixels').disabled = !active('highlight');
+        if (id === 'diff') layout();
+        else draw();
+      };
+    $('plus').onclick = () => resize(ratio * 2);
+    $('minus').onclick = () => resize(ratio / 2);
+    $('fit').onclick = layout;
+    $('full').hidden = !document.fullscreenEnabled;
+    $('full').onclick = () =>
+      document.fullscreenElement
+        ? document.exitFullscreen()
+        : document.documentElement.requestFullscreen();
+    document.onfullscreenchange = () =>
+      ($('full').textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen');
+    $('save').onclick = () => {
+      const out = document.createElement('canvas'),
+        n = active('diff') ? 3 : 2;
+      out.width = (width + 12) * n;
+      out.height = height + 48;
+      const ctx = out.getContext('2d');
+      ctx.fillStyle = '#142339';
+      ctx.fillRect(0, 0, out.width, out.height);
+      ctx.fillStyle = 'white';
+      ctx.font = 'bold 18px system-ui';
+      panels.slice(0, n).forEach(({ canvas, label }, i) => {
+        const x = i * (width + 12) + 6;
+        ctx.fillText(label, x, 28);
+        ctx.drawImage(canvas, x, 42);
+      });
+      const link = document.createElement('a');
+      link.download = 'comparison-' + $('title').textContent;
+      link.href = out.toDataURL();
+      link.click();
+    };
+    cases.forEach((item, i) =>
+      $('cases').add(new Option(item.browser + ' · ' + item.name + ' · ' + item.test, i)),
+    );
+    $('cases').onchange = () => show($('cases').selectedIndex);
+    if (cases.length) show(0);
+    else {
+      $('cases').hidden = true;
+      $('status').textContent =
+        'No complete expected, actual and diff PNG sets were found. Check the native report for missing baselines or other errors.';
+    }
+  </script>
+</html>

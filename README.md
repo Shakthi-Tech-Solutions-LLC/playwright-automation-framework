@@ -41,6 +41,18 @@ npm test
 
 For another environment use `ENV_FILE=.env.staging npm test` after creating that untracked local file. Never commit test credentials. See [config notes](config/README.md).
 
+## SauceDemo reference project
+
+Run `npm run test:sauce -- --project=chromium --headed -g TC015` to watch a simulated checkout. The [SauceDemo guide](examples/saucedemo/README.md) covers 16 functional scenarios, six visual checkpoints and six intentionally failing experiments. All three suites are opt-in and use a public demo site.
+
+## Visual regression
+
+Run `npm run visual:review` and open [Visual Review Studio](http://127.0.0.1:9477). See the [review guide](visual/README.md#visual-review-studio) for setup and storage details. Review native visual mismatches, draw ignore regions, approve or reject changes in bulk, comment and restore previous baselines.
+
+Run `npm run test:visual` for local browser and component screenshot comparisons across all three engines. Use `npm run test:visual:report` for the native report or `npm run test:visual:compare` for highlighted side-by-side comparisons. Use `npm run test:sauce:compare` for SauceDemo. The separate suite stays outside `npm test`. See the [visual testing guide](visual/README.md) for baseline approval, masking and the optional, separately licensed Applitools Eyes Images adapter. External uploads are disabled by default.
+
+Use [visual ignore regions](visual/README.md#ignore-changing-fields-and-areas) to exclude session IDs, timestamps or changing panels from one checkpoint, a test or a suite.
+
 ## Optional AI analysis
 
 AI is disabled by default. See the [AI setup and privacy guide](ai/README.md) before enabling NVIDIA NIM. Choose a model available to your account, supply credentials securely and set `AI_ENABLED=true`. The reporter writes advisory JSON and Markdown under `test-results/ai-analysis/` for unexpected failures. Automated redaction cannot guarantee removal of all sensitive information.

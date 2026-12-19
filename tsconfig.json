@@ -13,5 +13,5 @@
     "forceConsistentCasingInFileNames": true
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "playwright-report", "test-results", ".unit-results", "demo-results", "allure-results", "allure-report"]
+  "exclude": ["node_modules", "playwright-report", "test-results", ".unit-results", "demo-results", "sauce-results", "sauce-reports", "visual-results", "visual-report", "allure-results", "allure-report"]
 }

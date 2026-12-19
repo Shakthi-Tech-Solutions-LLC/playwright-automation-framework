@@ -9,7 +9,7 @@ interface Group {
   tests: number[];
   diagnostic: Diagnostic;
   analysis?: Analysis;
-  unavailable?: ErrorCode;
+  unavailable?: ErrorCode | 'disabled';
 }
 
 function markdown(group: Group) {
@@ -39,7 +39,9 @@ function markdown(group: Group) {
 export default class AIReporter implements Reporter {
   private suite?: Suite;
   private outputDir = 'test-results';
-  constructor(private readonly options: { trustedBaseUrl?: string } = {}) {}
+  constructor(
+    private readonly options: { trustedBaseUrl?: string; localDiagnostics?: boolean } = {},
+  ) {}
   onBegin(config: Pick<FullConfig, 'projects'>, suite: Suite) {
     this.outputDir = config.projects[0]?.outputDir ?? 'test-results';
     this.suite = suite;
@@ -51,7 +53,7 @@ export default class AIReporter implements Reporter {
   async onEnd(): Promise<void> {
     try {
       const config = readConfig();
-      if (!config || !this.suite) return;
+      if ((!config && !this.options.localDiagnostics) || !this.suite) return;
       const groups = new Map<string, Group>();
       let omitted = 0;
       this.suite.allTests().forEach((test, index) => {
@@ -66,16 +68,20 @@ export default class AIReporter implements Reporter {
         const key = JSON.stringify(diagnostic);
         const existing = groups.get(key);
         if (existing) existing.tests.push(index + 1);
-        else if (groups.size < config.maxFailures)
+        else if (groups.size < (config?.maxFailures ?? 20))
           groups.set(key, { tests: [index + 1], diagnostic });
         else omitted++;
       });
       if (!groups.size) return;
-      const deadline = AbortSignal.timeout(config.budgetMs);
+      const deadline = config && AbortSignal.timeout(config.budgetMs);
       const failures = [...groups.values()];
       let provider: Provider | undefined;
       let stopped: ErrorCode | undefined;
       for (const group of failures) {
+        if (!config || !deadline) {
+          group.unavailable = 'disabled';
+          continue;
+        }
         if (deadline.aborted) stopped = 'deadline';
         if (stopped) {
           group.unavailable = stopped;

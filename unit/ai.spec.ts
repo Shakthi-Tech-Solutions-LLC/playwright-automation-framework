@@ -41,8 +41,8 @@ const diagnostic = diagnose(
   'failed',
   'expect(foo) password=pw Jane Doe user@example.org https://host/?token=secret Authorization: Bearer token',
 );
-const reporter = () => {
-  const instance = new AIReporter();
+const reporter = (localDiagnostics = false) => {
+  const instance = new AIReporter({ localDiagnostics });
   instance.onBegin({ projects: [] }, {
     allTests: () =>
       ['expect(foo)', 'expect(bar)', 'HTTP 500', 'timeout'].map((message) => ({
@@ -285,3 +285,27 @@ for (const pause of ['request', 'backoff']) {
     ]);
   });
 }
+
+test('optional local reports work without AI or network calls', async () => {
+  process.chdir(test.info().outputPath('.'));
+  process.env = { AI_ENABLED: 'false' };
+  await reporter(true).onEnd();
+  const results = JSON.parse(await readFile('test-results/ai-analysis/failures.json', 'utf8'));
+  expect(results.failures).toHaveLength(3);
+  expect(results.failures[0].unavailable).toBe('disabled');
+  expect(calls).toBe(0);
+});
+test('classifies browser action prefixes and screenshot mismatches', () => {
+  expect(diagnose('failed', 'expect(locator).toHaveScreenshot(expected) failed')).toMatchObject({
+    category: 'visual regression',
+    operation: 'assertion',
+  });
+  expect(diagnose('failed', 'locator.click: strict mode violation')).toMatchObject({
+    category: 'locator issue',
+    operation: 'click',
+  });
+  expect(diagnose('failed', 'page.goto: net::ERR_CONNECTION_RESET')).toMatchObject({
+    category: 'network failure',
+    operation: 'navigation',
+  });
+});

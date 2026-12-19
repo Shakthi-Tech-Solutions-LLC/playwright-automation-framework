@@ -35,3 +35,7 @@ The [AI guide](../ai/README.md) describes request limits and privacy. Separate P
 ### Reporter safeguards
 
 The reporter pins the trusted API root independently of environment configuration, shares a cancellation signal across provider calls and retry waits, and writes beneath the first configured project's output directory. The NIM adapter checks declared and streamed response sizes before parsing JSON. The demo uses `demo-results/` to keep Playwright cleanup separate from normal test artifacts.
+
+## Visual testing
+
+The dedicated configuration in `visual/playwright.config.ts` isolates visual tests, reports and snapshots from the ordinary projects. The fixture in `fixtures/visual.ts` extends the existing page fixtures and selects either Playwright screenshot assertions or an optional image session. Both paths use the same mask checks. The Applitools adapter loads the Images SDK only after separate upload authorization. Visual mismatches fail the visual suite. AI failure analysis runs independently. See the [visual testing guide](../visual/README.md).

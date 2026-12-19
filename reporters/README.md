@@ -8,3 +8,5 @@ Configured in `playwright.config.ts`: console list, Playwright HTML, and Allure.
 Generated reports are gitignored. Custom reporter implementations can be added here.
 
 The optional [AI reporter](../ai/README.md) writes advisory Markdown and JSON for final unexpected failures.
+
+The [comparison reporter](../visual/README.md#highlighted-side-by-side-review) writes a standalone highlighted viewer alongside visual test artifacts. The Playwright HTML reporter remains available separately.

@@ -165,3 +165,10 @@ vite.config.ts.timestamp-*
 
 /.unit-results/
 /demo-results/
+/visual-results/
+/visual-report/
+
+/sauce-results/
+/sauce-reports/
+/examples/saucedemo/baselines/
+/.visual-review/

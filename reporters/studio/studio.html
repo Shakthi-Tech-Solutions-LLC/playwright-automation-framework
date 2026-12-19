@@ -1,0 +1,145 @@
+<script type="application/json" id="studio-data">
+  <!--STATE-->
+</script>
+<style>
+  #studio {
+    margin: 14px 3vw 0;
+    display: grid;
+    gap: 8px;
+  }
+  #studio section,
+  #studio details {
+    border: 1px solid #d5dfe8;
+    background: white;
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  #studio summary {
+    font-weight: 650;
+    cursor: pointer;
+  }
+  #studio button {
+    font-size: 13px;
+  }
+  #studio .approve {
+    background: #087362;
+    color: white;
+    border-color: #087362;
+  }
+  #studio .reject {
+    color: #a3233e;
+  }
+  #queue {
+    margin: 10px 0;
+    max-height: 225px;
+    overflow: auto;
+  }
+  .record {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 9px 0;
+    border-top: 1px solid #e3e9f0;
+  }
+  .record input {
+    accent-color: #1458a4;
+    width: 17px;
+    height: 17px;
+  }
+  .record button.link {
+    flex: 1;
+    text-align: left;
+    border: none;
+    background: none;
+    color: #184f8d;
+    padding: 4px;
+  }
+  .record.current {
+    background: #eff6ff;
+  }
+  .badge {
+    font-size: 12px;
+    border-radius: 6px;
+    background: #edf1f5;
+    color: #455c74;
+    padding: 3px 8px;
+  }
+  #studio .actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  #note {
+    min-width: 140px;
+    flex: 1;
+    font: inherit;
+    padding: 8px;
+    border: 1px solid #cdd6e0;
+    border-radius: 6px;
+  }
+  #hint {
+    margin-top: 8px;
+    color: #52637a;
+  }
+  #regions-list {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+  }
+  #regions-list:empty {
+    display: none;
+  }
+  #notice {
+    color: #af233e;
+  }
+  .drawing canvas {
+    cursor: crosshair;
+    touch-action: none;
+  }
+  #history {
+    max-height: 260px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  #history .entry {
+    flex: 1;
+    min-width: 150px;
+  }
+</style>
+<div id="studio">
+  <details>
+    <summary id="queue-title">Review queue</summary>
+    <div id="queue"></div>
+    <div class="actions">
+      <button id="select">Select editable</button><button id="bulk-accept">Approve selected</button
+      ><button id="bulk-reject">Reject selected</button>
+      <span class="muted" id="selected"></span>
+    </div>
+  </details>
+  <section id="review" hidden>
+    <div class="actions">
+      <button id="accept" class="approve">Approve baseline</button>
+      <button id="decline" class="reject">Reject</button>
+      <button id="mark" aria-pressed="false">Draw ignore region</button>
+      <button id="persist">Save regions</button>
+      <button id="reset">Discard edits</button>
+      <input
+        id="note"
+        aria-label="Review comment"
+        maxlength="1500"
+        placeholder="Add a review comment"
+      />
+      <button id="comment">Comment</button>
+    </div>
+    <div id="hint"></div>
+    <div id="regions-list"></div>
+  </section>
+  <details id="timeline">
+    <summary>Review history &amp; rollback</summary>
+    <div id="history"></div>
+  </details>
+  <div id="notice" role="alert"></div>
+</div>

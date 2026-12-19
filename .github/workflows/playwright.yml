@@ -40,6 +40,22 @@ jobs:
       - name: Run Playwright tests
         run: npm test
 
+      - name: Compare local visual baselines
+        env:
+          VISUAL_PROVIDER: playwright
+          APPLITOOLS_ALLOW_UPLOAD: 'false'
+        run: npm run test:visual
+
+      - name: Upload visual report on failure
+        uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: visual-report
+          path: |
+            visual-report/
+            visual-results/comparison/
+          retention-days: 7
+
       - name: Upload Playwright report
         uses: actions/upload-artifact@v4
         if: always()
