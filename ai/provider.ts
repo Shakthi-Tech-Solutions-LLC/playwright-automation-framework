@@ -1,5 +1,6 @@
 export const categories = [
   'possible application defect',
+  'visual regression',
   'locator issue',
   'assertion failure',
   'network failure',

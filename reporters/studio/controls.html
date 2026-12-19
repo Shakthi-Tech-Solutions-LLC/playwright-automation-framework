@@ -1,0 +1,227 @@
+<script>
+  const { events, undo, revision, token } = JSON.parse($('studio-data').textContent);
+  const selected = new Set();
+  const labels = {
+    pending: 'Pending',
+    approve: 'Approved',
+    reject: 'Rejected',
+    regions: 'Regions saved',
+    rollback: 'Restored',
+    comment: 'Comment',
+  };
+  let current = -1,
+    draft = [],
+    drag = null,
+    sending = false;
+  const item = () => cases[current];
+  const changed = () => item() && JSON.stringify(item().regions) !== JSON.stringify(draft);
+  function add(parent, tag, text, cls = '') {
+    const el = document.createElement(tag);
+    el.textContent = text;
+    el.className = cls;
+    parent.append(el);
+    return el;
+  }
+  function selection() {
+    $('selected').textContent = selected.size + ' selected';
+    $('bulk-accept').disabled = $('bulk-reject').disabled = !selected.size || changed();
+  }
+  function queue() {
+    $('queue-title').textContent = 'Review queue · ' + cases.length + ' comparisons';
+    $('queue').replaceChildren();
+    cases.forEach((c, i) => {
+      const row = add($('queue'), 'div', '', 'record' + (i === current ? ' current' : ''));
+      const box = add(row, 'input', '');
+      box.type = 'checkbox';
+      box.disabled = !!c.reason;
+      box.checked = selected.has(c.id);
+      box.setAttribute('aria-label', 'Select ' + c.name + ' ' + c.browser);
+      box.onchange = () => {
+        if (box.checked) selected.add(c.id);
+        else selected.delete(c.id);
+        selection();
+      };
+      const link = add(row, 'button', c.name + ' · ' + c.browser + ' · ' + c.test, 'link');
+      link.onclick = () => choose(i);
+      add(row, 'span', c.reason || labels[c.state], 'badge');
+    });
+    selection();
+  }
+  async function send(action, ids) {
+    if (sending || !ids.length) return;
+    const comment = $('note').value.trim();
+    if (action === 'comment' && !comment) {
+      $('note').focus();
+      return;
+    }
+    if (changed() && action !== 'regions') {
+      $('notice').textContent = 'Save or discard region edits first.';
+      return;
+    }
+    const messages = {
+      approve: 'Replace ' + ids.length + ' baseline(s) with the captured actual images?',
+      reject: 'Record rejection for ' + ids.length + ' comparison(s)? Baselines stay unchanged.',
+      rollback: 'Restore the baseline and regions from immediately before this history entry?',
+      regions:
+        'Save these exclusions for future native comparisons? Rerun the test to verify them.',
+    };
+    if (messages[action] && !confirm(messages[action])) return;
+    sending = true;
+    try {
+      const response = await fetch('/review', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Review-Token': token },
+        body: JSON.stringify({ action, ids, comment, revision, regions: draft }),
+      });
+      if (!response.ok) throw new Error(await response.text());
+      location.reload();
+    } catch (error) {
+      $('notice').textContent = error.message;
+      sending = false;
+    }
+  }
+  function timeline() {
+    if (!events.length) add($('history'), 'p', 'No local review history yet.');
+    for (const e of events.slice().reverse()) {
+      const row = add($('history'), 'div', '', 'record');
+      const text = add(row, 'div', '', 'entry');
+      add(text, 'strong', labels[e.action] + ' · ' + new Date(e.at).toLocaleString());
+      add(text, 'div', e.path, 'muted');
+      if (e.comment) add(text, 'div', e.comment);
+      if (undo.includes(e.key))
+        add(row, 'button', 'Restore prior version').onclick = () => send('rollback', [e.key]);
+    }
+  }
+  function drawMode(on) {
+    $('mark').setAttribute('aria-pressed', String(on));
+    for (const p of panels.slice(0, 2)) p.pane.classList.toggle('drawing', on);
+    $('hint').textContent = on
+      ? 'Drag on Expected or Actual. Blue areas are ignored on the next run after saving.'
+      : item().reason ||
+        labels[item().state] +
+          ' · ' +
+          item().path +
+          (item().aligned ? '' : ' · Dimensions differ. Drawing disabled.');
+  }
+  function controls() {
+    const c = item();
+    $('review').hidden = false;
+    $('regions-list').replaceChildren();
+    $('accept').disabled =
+      $('decline').disabled =
+      $('comment').disabled =
+      $('note').disabled =
+        !!c.reason || changed();
+    $('mark').disabled = !!c.reason || !c.aligned;
+    $('persist').disabled = $('reset').disabled = !changed();
+    draft.forEach((r, i) => {
+      const b = add(
+        $('regions-list'),
+        'button',
+        r.x + ', ' + r.y + '  ·  ' + r.width + ' × ' + r.height + '   ×',
+      );
+      b.disabled = $('mark').disabled;
+      b.title = 'Remove exclusion';
+      b.onclick = () => {
+        draft.splice(i, 1);
+        controls();
+        draw();
+      };
+    });
+    selection();
+  }
+  async function choose(i) {
+    if ((changed() || $('note').value) && !confirm('Discard unsaved edits?')) {
+      $('cases').selectedIndex = current;
+      return;
+    }
+    $('note').value = '';
+    $('notice').textContent = '';
+    current = i;
+    drag = null;
+    draft = [...item().regions];
+    $('cases').selectedIndex = i;
+    history.replaceState(null, '', '#' + i);
+    drawMode(false);
+    queue();
+    controls();
+    await show(i);
+  }
+  function rect(a, b) {
+    return {
+      x: Math.min(a.x, b.x),
+      y: Math.min(a.y, b.y),
+      width: Math.abs(a.x - b.x),
+      height: Math.abs(a.y - b.y),
+    };
+  }
+  document.addEventListener('comparison-drawn', () => {
+    for (const { canvas } of panels.slice(0, 2)) {
+      const ctx = canvas.getContext('2d');
+      for (const r of drag ? [...draft, rect(drag.from, drag.to)] : draft) {
+        ctx.fillStyle = 'rgba(0,110,220,.27)';
+        ctx.strokeStyle = '#0060c0';
+        ctx.lineWidth = 3;
+        ctx.fillRect(r.x, r.y, r.width, r.height);
+        ctx.strokeRect(r.x, r.y, r.width, r.height);
+      }
+    }
+  });
+  for (const { canvas } of panels.slice(0, 2)) {
+    function point(e) {
+      const b = canvas.getBoundingClientRect();
+      return {
+        x: Math.max(0, Math.min(width, Math.round(((e.clientX - b.left) * width) / b.width))),
+        y: Math.max(0, Math.min(height, Math.round(((e.clientY - b.top) * height) / b.height))),
+      };
+    }
+    canvas.onpointerdown = (e) => {
+      if (!active('mark') || e.button !== 0 || drag) return;
+      canvas.setPointerCapture(e.pointerId);
+      drag = { from: point(e), to: point(e), id: e.pointerId };
+    };
+    canvas.onpointermove = (e) => {
+      if (drag?.id === e.pointerId) {
+        drag.to = point(e);
+        draw();
+      }
+    };
+    canvas.onpointercancel = () => {
+      drag = null;
+      draw();
+    };
+    canvas.onpointerup = (e) => {
+      if (drag?.id !== e.pointerId) return;
+      const r = rect(drag.from, point(e));
+      drag = null;
+      if (r.width && r.height) draft.push(r);
+      controls();
+      draw();
+    };
+  }
+  $('mark').onclick = () => drawMode(!active('mark'));
+  $('reset').onclick = () => {
+    draft = [...item().regions];
+    controls();
+    draw();
+  };
+  $('select').onclick = () => {
+    if (selected.size) selected.clear();
+    else cases.filter((c) => !c.reason).forEach((c) => selected.add(c.id));
+    queue();
+  };
+  $('bulk-accept').onclick = () => send('approve', [...selected]);
+  $('bulk-reject').onclick = () => send('reject', [...selected]);
+  for (const [id, action] of Object.entries({
+    accept: 'approve',
+    decline: 'reject',
+    comment: 'comment',
+    persist: 'regions',
+  }))
+    $(id).onclick = () => send(action, [item().id]);
+  $('cases').onchange = () => choose($('cases').selectedIndex);
+  timeline();
+  queue();
+  if (cases.length)
+    choose(cases[Number(location.hash.slice(1))] ? Number(location.hash.slice(1)) : 0);
+</script>

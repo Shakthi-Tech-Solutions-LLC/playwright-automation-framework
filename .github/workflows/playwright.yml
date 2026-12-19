@@ -51,7 +51,9 @@ jobs:
         if: failure()
         with:
           name: visual-report
-          path: visual-report/
+          path: |
+            visual-report/
+            visual-results/comparison/
           retention-days: 7
 
       - name: Upload Playwright report

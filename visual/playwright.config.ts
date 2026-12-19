@@ -16,7 +16,11 @@ export default defineConfig({
   updateSnapshots: 'none',
   forbidOnly: !!process.env.CI,
   workers: 1,
-  reporter: [['list'], ['html', { outputFolder: '../visual-report', open: 'never' }]],
+  reporter: [
+    ['list'],
+    ['../reporters/comparison/reporter.mjs'],
+    ['html', { outputFolder: '../visual-report', open: 'never' }],
+  ],
   use: {
     baseURL: env.baseUrl,
     viewport: { width: 800, height: 600 },

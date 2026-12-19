@@ -102,3 +102,38 @@ test('SDK initialization errors do not echo credentials', async () => {
     /^Cannot start Applitools\. Verify the optional Images SDK and account configuration\.$/,
   );
 });
+
+test('suite masks reach both image captures and stay scoped to the visual instance', async () => {
+  const masks: Locator[][] = [];
+  const capture = {
+    locator: (selector: string) => ({ selector }),
+    screenshot: async (options: { mask: Locator[] }) => {
+      masks.push(options.mask);
+      return Buffer.from('captured');
+    },
+  };
+  const page = capture as unknown as Page;
+  const session = { check: async () => {}, finish: async () => {} };
+  const visual = visualChecks(page, false, session, ['[data-visual-ignore]', '.timestamp']);
+  await visual.checkWindow('overview');
+  await visual.checkElement('card', capture as unknown as Locator);
+  await visualChecks(page, false, session).checkWindow('fresh');
+  const expected = [{ selector: '[data-visual-ignore]' }, { selector: '.timestamp' }];
+  expect(masks).toEqual([expected, expected, []]);
+});
+
+test('coordinate exclusions retain changes outside the rectangle and reject dimension drift', async () => {
+  const { PNG } = await import('pngjs');
+  const { applyRegions } = await import('../visual/regions');
+  const frame = new PNG({ width: 3, height: 2 });
+  frame.data.fill(255);
+  const before = PNG.sync.write(frame);
+  frame.data[0] = 0;
+  frame.data[16] = 0;
+  const after = PNG.sync.write(frame);
+  const rules = { width: 3, height: 2, regions: [{ x: 1, y: 1, width: 1, height: 1 }] };
+  const result = PNG.sync.read(applyRegions(after, before, rules));
+  expect(result.data[0]).toBe(0);
+  expect(result.data[16]).toBe(255);
+  expect(() => applyRegions(after, before, { ...rules, width: 4 })).toThrow('dimensions changed');
+});

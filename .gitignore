@@ -167,3 +167,8 @@ vite.config.ts.timestamp-*
 /demo-results/
 /visual-results/
 /visual-report/
+
+/sauce-results/
+/sauce-reports/
+/examples/saucedemo/baselines/
+/.visual-review/

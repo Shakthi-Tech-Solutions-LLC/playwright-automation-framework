@@ -38,7 +38,7 @@ Invalid numeric settings skip analysis with a generic warning. Requests run sequ
 
 For final unexpected failures, open `test-results/ai-analysis/failures.md` or `failures.json`. One-based numbers correspond to suite order (`npx playwright test --list` with the same filters). Equal category, final status and operation share a diagnosis, even when underlying causes differ. Omitted counts failures outside the group budget. Playwright may clear results on the next run.
 
-Local rules identify possible application defects, locator issues, assertion failures, network failures, environment issues, timeouts and unknown failures. A valid answer adds a summary, possible root cause, supporting evidence, suggested resolution and low/medium/high confidence. Missing credentials or a failed provider leave a local classification and safe error code. Verify every hypothesis against the original Playwright output. Confidence is self-reported. The framework never changes locators or runs generated code or commands.
+Local rules identify possible application defects, locator issues, assertion failures, network failures, environment issues, timeouts, visual regressions and unknown failures. A valid answer adds a summary, possible root cause, supporting evidence, suggested resolution and low/medium/high confidence. Missing credentials or a failed provider leave a local classification and safe error code. Verify every hypothesis against the original Playwright output. Confidence is self-reported. The framework never changes locators or runs generated code or commands.
 
 ## Data boundary
 
